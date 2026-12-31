@@ -5,8 +5,9 @@
 import pathlib
 
 import numpy
+import pytest
 
-from pyfes import evaluate_tide
+from pyfes import core, evaluate_tide
 import pyfes.config as config_handler
 
 
@@ -56,3 +57,19 @@ tide:
         settings=handler.settings,
     )
     assert tide.shape == (24,)
+
+
+@pytest.mark.parametrize(
+    ('model', 'codes_per_triangle'),
+    [
+        (core.tidal_model.LGP1Complex64, 3),
+        (core.tidal_model.LGP1Complex128, 3),
+        (core.tidal_model.LGP2Complex64, 6),
+        (core.tidal_model.LGP2Complex128, 6),
+    ],
+)
+def test_lgp_without_index(model, codes_per_triangle) -> None:
+    """Test that a missing index raises an exception instead of crashing."""
+    codes = numpy.zeros((2, codes_per_triangle), dtype=numpy.int32)
+    with pytest.raises(ValueError, match='index must not be null'):
+        model(index=None, codes=codes)

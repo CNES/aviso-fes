@@ -12,6 +12,7 @@
 #include <limits>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -429,6 +430,10 @@ LGP<T, N>::LGP(
       index_(std::move(index)),
       max_distance_(max_distance),
       codes_(std::move(codes)) {
+  if (index_ == nullptr) {
+    throw std::invalid_argument("index must not be null");
+  }
+
   // The number of triangles in the index must match the number of LGP codes
   // provided.
   if (index_->n_triangles() != static_cast<size_t>(codes_.rows())) {

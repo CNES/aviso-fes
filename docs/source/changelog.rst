@@ -34,6 +34,8 @@ Security
   ``InterpolationLengthError`` is raised before the string is built. YAML
   aliases are expanded only once and share their value, so repeating them no
   longer multiplies the memory and the time needed to load the file.
+* The LGP tidal models raise a ``ValueError`` when ``index`` is ``None``,
+  instead of crashing the interpreter.
 
 Bug Fixes
 ---------

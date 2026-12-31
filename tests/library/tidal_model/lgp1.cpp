@@ -4,6 +4,8 @@
 // BSD-style license that can be found in the LICENSE file.
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include "fes/darwin/constituent.hpp"
 #include "fes/tidal_model/lgp.hpp"
 
@@ -83,6 +85,13 @@ TEST(InterpolatorLGP1, Constructor) {
   Quality quality = 0;
   auto x = lgp1.interpolate({0.0, 0.0}, quality, *acc);
   EXPECT_EQ(x.size(), 1);
+}
+
+TEST(InterpolatorLGP1, NullIndex) {
+  const tidal_model::LGP1<double>::CodesType codes =
+      tidal_model::LGP1<double>::CodesType::Zero(1, 3);
+  EXPECT_THROW(tidal_model::LGP1<double>(nullptr, codes, kTide),
+               std::invalid_argument);
 }
 
 }  // namespace fes
