@@ -41,6 +41,10 @@ Security
 
 Bug Fixes
 ---------
+* Fixed the example ``examples/mitgcm_detiding.py``, which no longer ran: the
+  function sent to the Dask workers can be serialized, and the date is given to
+  ``tide_from_mapping`` as a ``datetime.datetime``. The maps titled M2 show M2
+  instead of the first wave of the table (K1).
 * Fixed the ``type`` key of the ``lgp`` configuration: ``type: lgp1`` was
   compared with the enum name ``LGP1`` instead of its value, so every LGP
   model was loaded as LGP2. LGP1 meshes can now be loaded. The example

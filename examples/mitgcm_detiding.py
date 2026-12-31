@@ -203,6 +203,14 @@ def apply_along_axis(func1d, axis, arr, *args, **kwargs):
 
 
 # %%
+# Dask has to serialize the function sent to the workers, which is not possible
+# with a function of the compiled module: it is called by a Python function.
+def harmonic_analysis(h, f, v0u):
+    """Perform the harmonic analysis of a time series."""
+    return pyfes.darwin.WaveTable.harmonic_analysis(h, f, v0u)
+
+
+# %%
 # Finally, we perform our harmonic analysis on the face of the model loaded in
 # memory.
 #
@@ -210,9 +218,7 @@ def apply_along_axis(func1d, axis, arr, *args, **kwargs):
 #
 #   To analyze the entire time series, we would have to loop on the 13 faces
 #   storing the different geographical areas of the Earth.
-future = apply_along_axis(
-    pyfes.darwin.WaveTable.harmonic_analysis, 2, ds, *(f, v0u)
-)
+future = apply_along_axis(harmonic_analysis, 2, ds, f, v0u)
 analysis = future.compute()
 
 # %%
@@ -221,11 +227,12 @@ analysis = future.compute()
 analysis = numpy.transpose(analysis, [2, 0, 1])
 
 # %%
-# Visualization of the amplitude and phase calculated for the M2 wave.
-#
-# The tide present in the model is now calculated to correct it.
-amp = numpy.absolute(analysis[0, :, :])
-pha = numpy.angle(analysis[0, :, :], deg=True)
+# Visualization of the amplitude and phase calculated for the M2 wave. The waves
+# are arranged in the order of the wave table, which is not the order of the
+# names given to build it.
+m2 = analysis[wave_table.constituents.index('M2'), :, :]
+amp = numpy.absolute(m2)
+pha = numpy.angle(m2, deg=True)
 
 fig, (ax_pha, ax_amp) = matplotlib.pyplot.subplots(1, 2, figsize=(24, 8))
 
@@ -240,13 +247,14 @@ ax_amp.set_title('M2 amplitude (m)')
 # %%
 del amp
 del pha
+del m2
 
 # %%
-
+# The tide present in the model is now calculated to correct it.
 nwaves, ni, nj = analysis.shape
-ts = time_series[0].astype('datetime64[s]')
+ts = time_series[0].astype('datetime64[us]')
 tide = wave_table.tide_from_mapping(
-    ts.astype('float64'),
+    ts.item(),
     analysis.reshape(nwaves, ni * nj),
 ).reshape(ni, nj)
 
