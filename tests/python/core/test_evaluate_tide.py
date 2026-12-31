@@ -366,3 +366,12 @@ def test_evaluate_tide_from_constituents_inference(settings, inference) -> None:
     )
     assert numpy.all(numpy.isfinite(tide))
     assert numpy.all(numpy.isfinite(long_period))
+
+
+def test_evaluate_tide_without_model() -> None:
+    """Test that a missing model raises an exception instead of crashing."""
+    dates = numpy.array(['2020-01-01'], dtype='datetime64[us]')
+    with pytest.raises(ValueError, match='tidal_model must not be null'):
+        core.evaluate_tide(  # type: ignore[call-overload]
+            None, dates, numpy.zeros(1), numpy.zeros(1)
+        )

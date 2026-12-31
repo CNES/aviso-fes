@@ -40,6 +40,7 @@
 #include <boost/optional.hpp>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 #include "fes/constituent.hpp"
@@ -258,6 +259,9 @@ auto evaluate_tide(const TidalModelInterface<T>* const tidal_model,
                    const boost::optional<Settings>& settings = boost::none)
     -> std::tuple<Eigen::VectorXd, Eigen::VectorXd, Vector<Quality>> {
   // Checks the input parameters
+  if (tidal_model == nullptr) {
+    throw std::invalid_argument("tidal_model must not be null");
+  }
   detail::check_eigen_shape("epoch", epoch, "longitude", longitude, "latitude",
                             latitude);
 
