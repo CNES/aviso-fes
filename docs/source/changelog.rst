@@ -6,6 +6,13 @@ Changelog
 Unreleased
 ==========
 
+Breaking Changes
+----------------
+* ``WaveTableInterface.tide_from_mapping`` returns the tide at each grid point,
+  as documented: a vector holding the sum of the contributions of the waves. It
+  returned a matrix (grid points, waves) holding the contribution of each wave.
+  Code summing the columns of the former result must drop this sum.
+
 Security
 --------
 * ``pyfes.config.load`` and ``pyfes.config.parse`` now read the configuration
@@ -16,6 +23,11 @@ Security
   built. Valid configuration files load as before; a file holding a Python
   tag raises a ``yaml.constructor.ConstructorError``. Users of earlier
   versions should only load configuration files from trusted sources.
+* ``WaveTableInterface.tide_from_mapping`` no longer reads uninitialized
+  memory. The contributions of the waves were added to an array that was never
+  set to zero, so the values returned could be wrong. The threads also updated
+  the same astronomical angles concurrently; the nodal corrections are now
+  computed once, before the threads start.
 
 Bug Fixes
 ---------

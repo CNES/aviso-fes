@@ -283,7 +283,7 @@ Returns:
           [](const WaveTableInterface& self, const py::handle& epoch,
              const DynamicRef<const Eigen::MatrixXcd>& wave,
              const angle::Formulae formulae, const bool group_modulations,
-             const size_t num_threads) -> Eigen::MatrixXd {
+             const size_t num_threads) -> Eigen::VectorXd {
             auto args = NodalCorrectionsArgs(angle::Astronomic(formulae),
                                              group_modulations);
             auto epoch_sec = python::datemanip::as_float64(epoch);
@@ -299,7 +299,8 @@ properties of tidal waves over an area.
 
 Args:
   epoch: Desired UTC time as a datetime.datetime.
-  wave: Tidal wave properties computed by an harmonic analysis.
+  wave: Tidal wave properties computed by an harmonic analysis: one row per
+    wave, in the order of ``constituents``, and one column per grid point.
   formulae: Formulae used to compute the astronomic angles.
   group_modulations: If true, applies group modulations to nodal
     corrections.
@@ -307,7 +308,8 @@ Args:
     0, the number of threads is automatically determined.
 
 Returns:
-  The tide at the given time for each grid point.
+  The tide, sum of the contributions of all the waves, at the given time for
+  each grid point.
 )__doc__")
       .def(
           "compute_nodal_modulations",

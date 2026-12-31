@@ -410,7 +410,7 @@ class WaveTableInterface:
         formulae: Formulae = ...,
         group_modulations: bool = ...,
         num_threads: typing.SupportsInt = ...,
-    ) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], '[m, n]']: ...
+    ) -> VectorFloat64: ...
     def tide_from_tide_series(
         self,
         epoch: numpy.ndarray,

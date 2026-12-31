@@ -194,27 +194,34 @@ auto WaveTableInterface::tide_from_tide_series(
 auto WaveTableInterface::tide_from_mapping(
     const double epoch, const DynamicRef<const Eigen::MatrixXcd>& wave,
     NodalCorrectionsArgs& args, const size_t num_threads) const
-    -> Eigen::MatrixXd {
+    -> Eigen::VectorXd {
   if (static_cast<size_t>(wave.rows()) != size()) {
     throw std::invalid_argument(
         "wave must contain as many elements as the number of waves in the "
         "table");
   }
-  auto result = Eigen::MatrixXd(wave.cols(), wave.rows());
+  auto result = Eigen::VectorXd(wave.cols());
+
+  // The wave properties of the object must be immutable for the provided
+  // instance.
+  auto wt = clone();
+
+  // The date is the same for all the grid points: the nodal corrections are
+  // computed once, before starting the threads, which only read them.
+  args.angles().update(epoch);
+  wt->compute_nodal_corrections(args.angles(), args.group_modulations());
+
   auto worker = [&](const int64_t start, const int64_t end) {
-    // The wave properties of the object must be immutable for the provided
-    // instance.
-    auto wt = clone();
-    args.angles().update(epoch);
-    wt->compute_nodal_corrections(args.angles(), args.group_modulations());
     for (auto ix = start; ix < end; ++ix) {
+      double tide = 0;
       for (int64_t jx = 0; jx < static_cast<int64_t>(wt->size()); ++jx) {
         const auto& item = (*wt)[static_cast<size_t>(jx)];
         double phi = item->vu();
 
-        result(ix, jx) += item->f() * (wave(jx, ix).real() * std::cos(phi) +
-                                       wave(jx, ix).imag() * std::sin(phi));
+        tide += item->f() * (wave(jx, ix).real() * std::cos(phi) +
+                             wave(jx, ix).imag() * std::sin(phi));
       }
+      result(ix) = tide;
     }
   };
   detail::parallel_for(worker, wave.cols(), num_threads);

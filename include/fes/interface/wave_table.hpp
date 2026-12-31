@@ -275,14 +275,18 @@ class WaveTableInterface {
   ///
   /// @param[in] epoch Desired UTC time expressed in number of seconds elapsed
   /// since 1970-01-01T00:00:00.
-  /// @param[in] wave Tidal wave properties computed by an harmonic analysis.
+  /// @param[in] wave Tidal wave properties computed by an harmonic analysis:
+  /// one row per wave, in the order of the table, and one column per grid
+  /// point.
   /// @param[in] args Arguments required to compute the nodal corrections.
   /// @param[in] num_threads Number of threads to use for the computation. If
   /// set to 0, the number of threads is automatically determined.
+  /// @return The tide, sum of the contributions of all the waves, at each grid
+  /// point.
   auto tide_from_mapping(double epoch,
                          const DynamicRef<const Eigen::MatrixXcd>& wave,
                          NodalCorrectionsArgs& args,
-                         size_t num_threads = 0) const -> Eigen::MatrixXd;
+                         size_t num_threads = 0) const -> Eigen::VectorXd;
 
   /// @brief Compute nodal modulations for amplitude and phase.
   ///

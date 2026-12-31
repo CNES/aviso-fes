@@ -222,6 +222,36 @@ def test_harmonic_analysis_with_empty_table() -> None:
     assert numpy.all(~numpy.isnan(wt.tide_from_tide_series(time, w)))
 
 
+@pytest.mark.parametrize('engine', [core.DARWIN, core.DOODSON])
+@pytest.mark.parametrize('num_threads', [0, 1, 4])
+def test_tide_from_mapping(engine, num_threads) -> None:
+    """The mapping holds the tide, sum of the waves, at each grid point."""
+    wt = core.wave_table_factory(engine, ['O1', 'K1', 'N2', 'M2', 'S2'])
+    date = numpy.datetime64('2020-03-04T05:06:07', 'us')
+    rng = numpy.random.default_rng(0)
+    shape = (len(wt), 1000)
+    wave = rng.normal(size=shape) + 1j * rng.normal(size=shape)
+    f, vu = wt.compute_nodal_modulations(numpy.array([date]))
+    expected = numpy.sum(
+        f * (wave.real * numpy.cos(vu) + wave.imag * numpy.sin(vu)), axis=0
+    )
+
+    # The memory released by the previous call is reused by the next one: the
+    # result must not depend on its content.
+    for _ in range(5):
+        tide = wt.tide_from_mapping(date.item(), wave, num_threads=num_threads)
+        assert tide.shape == (shape[1],)
+        numpy.testing.assert_allclose(tide, expected, atol=1e-12)
+        tide[:] = numpy.nan
+        del tide
+
+    numpy.testing.assert_allclose(
+        wt.tide_from_tide_series(numpy.array([date]), wave[:, 0]),
+        expected[0],
+        atol=1e-12,
+    )
+
+
 def benchmark_wave_table_operations():
     """Benchmark operations that should be GIL-free."""
 
