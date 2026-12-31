@@ -52,6 +52,10 @@ PATTERN: re.Pattern[str] = re.compile(r'\${(\w+)}')
 #: Maximum number of nested environment variables.
 MAX_INTERPOLATION_DEPTH = 10
 
+#: Maximum length of a string holding interpolated environment variables. The
+#: interpolated values are paths, which Linux limits to 4096 bytes.
+MAX_INTERPOLATION_LENGTH = 4096
+
 #: Number of dimensions expected in the wave data.
 WAVE_DIMENSIONS = 2
 
@@ -94,6 +98,14 @@ class InterpolationDepthError(Exception):
     """
 
 
+class InterpolationLengthError(Exception):
+    """Signal an interpolated string that is too long.
+
+    Raised when the interpolation of the environment variables produces a
+    string longer than :py:data:`MAX_INTERPOLATION_LENGTH`.
+    """
+
+
 def _substitute(match: Match[str]) -> str:
     """Replace a reference to an environment variable by its value.
 
@@ -129,12 +141,24 @@ def _expand(rawval: str) -> str:
         InterpolationError: If the environment variable found is not defined.
         InterpolationDepthError :If the environment variable found defines
             itself.
+        InterpolationLengthError: If the interpolated string is too long.
 
     """
     result: str = rawval
-    if '$' not in result:
+    if PATTERN.search(result) is None:
         return result
     for _ in range(MAX_INTERPOLATION_DEPTH):
+        # The length is checked before the string is built, so that nested
+        # variables cannot exhaust the memory.
+        length = len(result) + sum(
+            len(_substitute(match)) - len(match.group())
+            for match in PATTERN.finditer(result)
+        )
+        if length > MAX_INTERPOLATION_LENGTH:
+            raise InterpolationLengthError(
+                f'Interpolated value too long: {length} characters, the '
+                f'maximum is {MAX_INTERPOLATION_LENGTH}.'
+            )
         result = PATTERN.sub(_substitute, result)
         if PATTERN.search(result) is None:
             return result
@@ -147,7 +171,9 @@ def _parse(contents: Any) -> Any:  # noqa: ANN401
     """Interpolate environment variables in a YAML document.
 
     Recursively traverse mappings, sequences, and strings in `contents` and
-    expand any environment-variable references found in strings.
+    expand any environment-variable references found in strings. YAML aliases
+    are processed only once, whatever their number: the containers and the
+    strings they refer to remain shared.
 
     Args:
         contents: A YAML document represented as nested dicts, lists, and
@@ -159,15 +185,26 @@ def _parse(contents: Any) -> Any:  # noqa: ANN401
         the (possibly mutated) structure.
 
     """
-    if isinstance(contents, dict):
-        for key in contents:
-            contents[key] = _parse(contents[key])
-    elif isinstance(contents, list):
-        for idx, item in enumerate(contents):
-            contents[idx] = _parse(item)
-    elif isinstance(contents, str):
-        contents = _expand(contents)
-    return contents
+    # Identifiers of the containers already visited. The document keeps them
+    # alive, so an identifier cannot be reused.
+    visited: set[int] = set()
+    # Strings already expanded.
+    expanded: dict[str, str] = {}
+
+    def parse_item(item: Any) -> Any:  # noqa: ANN401
+        if isinstance(item, str):
+            if item not in expanded:
+                expanded[item] = _expand(item)
+            return expanded[item]
+        if isinstance(item, dict | list) and id(item) not in visited:
+            visited.add(id(item))
+            for key, value in (
+                item.items() if isinstance(item, dict) else enumerate(item)
+            ):
+                item[key] = parse_item(value)
+        return item
+
+    return parse_item(contents)
 
 
 def _amp_phase_to_wave(
@@ -929,6 +966,8 @@ def load(
             configuration file is not defined in the environment.
         InterpolationDepthError: If interpolation of environment variables is
             too deeply recursive, indicating a self-referential variable.
+        InterpolationLengthError: If a string holding interpolated
+            environment variables is too long.
         OSError: If the file cannot be opened.
         TypeError: If the configuration file contains unknown sections or
             invalid keys for the tidal model configuration.

@@ -16,3 +16,6 @@ Custom exceptions raised by pyfes.
 
 .. autoexception:: pyfes.config.InterpolationDepthError
    :show-inheritance:
+
+.. autoexception:: pyfes.config.InterpolationLengthError
+   :show-inheritance:

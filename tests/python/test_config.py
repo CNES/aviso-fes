@@ -165,3 +165,66 @@ def test_config_rejects_python_tags(tmp_path) -> None:
     )
     with pytest.raises(yaml.constructor.ConstructorError):
         pyfes.config.parse(settings_path)
+
+
+def test_config_expand_too_long(monkeypatch) -> None:
+    """Test the limit on the length of an interpolated value."""
+    limit = pyfes.config.MAX_INTERPOLATION_LENGTH
+    monkeypatch.setenv('FES_TEST_VALUE', 'x' * limit)
+    assert pyfes.config._expand('${FES_TEST_VALUE}') == 'x' * limit
+    with pytest.raises(pyfes.config.InterpolationLengthError):
+        pyfes.config._expand('${FES_TEST_VALUE}/')
+    # A string without any reference to a variable is not limited.
+    rawval = '$' * (limit + 1)
+    assert pyfes.config._expand(rawval) == rawval
+
+
+def test_config_expand_exponential_nesting(monkeypatch) -> None:
+    """Test nested variables whose expansion grows exponentially."""
+    depth = pyfes.config.MAX_INTERPOLATION_DEPTH
+    for index in range(depth - 1):
+        monkeypatch.setenv(
+            f'FES_TEST_{index}', f'${{FES_TEST_{index + 1}}}' * 100
+        )
+    monkeypatch.setenv(f'FES_TEST_{depth - 1}', 'leaf')
+    with pytest.raises(pyfes.config.InterpolationLengthError):
+        pyfes.config._expand('${FES_TEST_0}')
+
+
+def test_config_parse_expands_aliases_once(tmp_path, monkeypatch) -> None:
+    """Test that the aliases of a string share a single expanded value."""
+    monkeypatch.setenv('FES_TEST_ROOT', '/data')
+    settings_path = tmp_path / 'config.yaml'
+    settings_path.write_text(
+        'a: &path ${FES_TEST_ROOT}/fes\nb: [*path, *path]\nc: 1\n',
+        encoding='utf-8',
+    )
+    settings = pyfes.config.parse(settings_path)
+    assert settings == {'a': '/data/fes', 'b': ['/data/fes'] * 2, 'c': 1}
+    assert settings['a'] is settings['b'][0] is settings['b'][1]
+
+
+def test_config_parse_nested_aliases(tmp_path) -> None:
+    """Test that nested aliases are not traversed several times."""
+    depth = 60
+    lines = ['l0: &l0 [leaf]']
+    lines += [
+        f'l{index}: &l{index} [*l{index - 1}, *l{index - 1}]'
+        for index in range(1, depth)
+    ]
+    settings_path = tmp_path / 'config.yaml'
+    settings_path.write_text('\n'.join(lines), encoding='utf-8')
+    # Without sharing, the last level would hold 2**59 strings.
+    item = pyfes.config.parse(settings_path)[f'l{depth - 1}']
+    for _ in range(depth - 1):
+        assert item[0] is item[1]
+        item = item[0]
+    assert item == ['leaf']
+
+
+def test_config_parse_recursive_alias(tmp_path) -> None:
+    """Test a sequence holding itself."""
+    settings_path = tmp_path / 'config.yaml'
+    settings_path.write_text('a: &a [*a]\n', encoding='utf-8')
+    item = pyfes.config.parse(settings_path)['a']
+    assert item[0] is item

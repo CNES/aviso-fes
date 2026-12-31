@@ -28,6 +28,12 @@ Security
   set to zero, so the values returned could be wrong. The threads also updated
   the same astronomical angles concurrently; the nodal corrections are now
   computed once, before the threads start.
+* The interpolation of environment variables in a configuration file is now
+  bounded. A string holding interpolated variables is limited to 4096
+  characters (``pyfes.config.MAX_INTERPOLATION_LENGTH``); beyond, an
+  ``InterpolationLengthError`` is raised before the string is built. YAML
+  aliases are expanded only once and share their value, so repeating them no
+  longer multiplies the memory and the time needed to load the file.
 
 Bug Fixes
 ---------
